@@ -3,9 +3,12 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QCoreApplication>
+#include <QQuickWindow>
 
 #include "src/infrastructure/gateway/LoraWrapper.hpp"
 #include "src/infrastructure/loggining/SpdlogLogger.hpp"
+#include "src/presentation/controller/StreamController.hpp"
+#include "WebStreamer.h"
 
 AppEngine::AppEngine(QObject *parent)
     : QObject { parent }
@@ -14,21 +17,30 @@ AppEngine::AppEngine(QObject *parent)
     , m_sendUseCase       { std::make_shared<SendUseCase>()                  }
     , m_receiveUseCase    { std::make_unique<ReceiveUseCase>()               }
     , m_connectionUseCase { std::make_shared<ConnectionUseCase>()             }
-    , m_saveImageUseCase  { std::make_shared<SaveImageUseCase>()              }
+    , m_saveImageUseCase   { std::make_shared<SaveImageUseCase>()              }
     , m_controller        { std::make_unique<QmlController>(this)              }
     , m_engine            { std::make_unique<QQmlApplicationEngine>(this)      }
 {
 
 }
 
+AppEngine::~AppEngine() = default;
+
 void AppEngine::Init()
 {
     setLogger();
     setConnector();
     setupConnections();
+    setupStreaming();
 
     m_controller->onGetInterfacesList();
     setupQmlEngine();
+}
+
+void AppEngine::setupStreaming()
+{
+    m_webStreamer = std::make_unique<WebStreamer>(this);
+    m_streamController = std::make_unique<StreamController>(m_webStreamer.get(), this);
 }
 
 void AppEngine::setupQmlEngine()
@@ -47,7 +59,28 @@ void AppEngine::setupQmlEngine()
                      }, Qt::QueuedConnection);
 
     m_engine->rootContext()->setContextProperty("appEngine", m_controller.get());
+    m_engine->rootContext()->setContextProperty("appStream", m_streamController.get());
     m_engine->load(url);
+
+    const QList<QObject *> roots = m_engine->rootObjects();
+    if (!roots.isEmpty()) {
+        if (auto *window = qobject_cast<QQuickWindow *>(roots.constFirst()))
+            m_webStreamer->attach(window);
+    }
+
+    // Headless start for end-to-end checks and demos: with
+    // LORA_STREAM_AUTOSTART=8080 (or "8080,http" for plain HTTP) the
+    // stream comes up right after the window is attached, going through
+    // the same StreamController::applyConfig() path as the settings UI.
+    const QString autoStart = qEnvironmentVariable("LORA_STREAM_AUTOSTART");
+    if (!autoStart.isEmpty() && m_streamController) {
+        const QStringList parts = autoStart.split(',');
+        const int port = parts.value(0).toInt();
+        const bool https = parts.value(1, QStringLiteral("https"))
+                        .compare(QStringLiteral("http"), Qt::CaseInsensitive) != 0;
+        if (port > 0 && port <= 65535)
+            m_streamController->applyConfig(port, https);
+    }
 }
 
 void AppEngine::setLogger()

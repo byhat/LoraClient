@@ -29,6 +29,7 @@ class QmlController : public QObject
     Q_PROPERTY(qint32 baudRate MEMBER m_baudRate NOTIFY baudRateChanged)
     Q_PROPERTY(bool isConnected MEMBER m_isConnected NOTIFY isConnectedChanged)
     Q_PROPERTY(QStringList availablePorts MEMBER m_availablePorts NOTIFY availablePortsChanged)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY errorOccurred)
 
     Q_PROPERTY(QVariantList messages MEMBER m_messages NOTIFY messagesChanged)
 
@@ -73,6 +74,8 @@ public slots:
 
     int sendProgress() const;
     int receiveProgress() const;
+
+    QString lastError() const { return m_lastError; }
 
     QString sendProgressText() const;
     QString receiveProgressText() const;

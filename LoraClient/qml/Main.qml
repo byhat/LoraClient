@@ -28,21 +28,27 @@ ApplicationWindow {
             spacing: 0
 
             ToolButton {
-                text: "☰"
-                font.pixelSize: 18
+                id: menuButton
                 onClicked: drawer.open()
                 Layout.preferredWidth: 56
                 Layout.fillHeight: true
-                contentItem: Text {
-                    text: parent.text
-                    color: "#e6e7ee"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: 18
-                }
                 hoverEnabled: true
+
+                // burger menu drawn as three rounded bars - the "☰" glyph is
+                // missing in fonts on some platforms
+                contentItem: Item {
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        Rectangle { width: 20; height: 3; radius: 1.5; color: menuButton.hovered ? "#c5c6d0" : "#e6e7ee" }
+                        Rectangle { width: 20; height: 3; radius: 1.5; color: menuButton.hovered ? "#c5c6d0" : "#e6e7ee" }
+                        Rectangle { width: 20; height: 3; radius: 1.5; color: menuButton.hovered ? "#c5c6d0" : "#e6e7ee" }
+                    }
+                }
+
                 background: Rectangle {
-                    color: parent.hovered ? "#25253a" : "transparent"
+                    color: menuButton.hovered ? "#25253a" : "transparent"
                     radius: 0
                 }
             }

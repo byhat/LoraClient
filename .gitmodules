@@ -4,3 +4,6 @@
 [submodule "LoraClient/src/infrastructure/gateway/LoRaCore"]
 	path = LoraClient/src/infrastructure/gateway/LoRaCore
 	url = https://github.com/byhat/LoRaCore.git
+[submodule "LoraClient/src/infrastructure/streaming/QWebStreamDemo"]
+	path = LoraClient/src/infrastructure/streaming/QWebStreamDemo
+	url = https://github.com/byhat/QWebStreamDemo.git

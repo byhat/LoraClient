@@ -33,27 +33,48 @@ jobs:
           qml6-module-qtquick-controls \
           qml6-module-qtquick-layouts \
           qml6-module-qtquick-templates \
-          qml6-module-qtquick-window
+          qml6-module-qtquick-window \
+          libgstreamer1.0-dev \
+          libgstreamer-plugins-base1.0-dev \
+          libgstreamer-plugins-bad1.0-dev \
+          libnice-dev \
+          libsrtp2-dev \
+          file
 
     - name: Configure CMake
       run: |
         cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON
-    
+
     - name: Build
       run: |
         cmake --build build --config Release -j$(nproc)
-    
+
     - name: Run tests
       run: |
         cd build
         ./tests/loraclient_tests --gtest_output=xml:test_results.xml
-    
+
+    - name: Package (.deb + .tar.gz via CPack)
+      run: |
+        cd build
+        cpack -G DEB
+        cpack -G TGZ
+
     - name: Upload test results
       if: always()
       uses: actions/upload-artifact@v4
       with:
         name: test-results
         path: build/test_results.xml
+
+    - name: Upload packages
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: linux-packages
+        path: |
+          build/*.deb
+          build/*.tar.gz
     
     - name: Build summary
       if: always()

@@ -3,6 +3,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 
+import "../Elements"
+
 Page {
     id: chatPage
 
@@ -71,6 +73,17 @@ Page {
             clip: true
             spacing: 8
 
+            ScrollBar.vertical: ScrollBar {
+                implicitWidth: 8
+                contentItem: Rectangle {
+                    radius: 2
+                    color: parent.pressed ? "#5a5fcf" : parent.hovered ? "#4a4a66" : "#3a3a52"
+                }
+                background: Rectangle {
+                    color: "transparent"
+                }
+            }
+
             onCountChanged: {
                 if (count > 0) {
                     positionViewAtEnd()
@@ -123,7 +136,7 @@ Page {
                                 fillMode: Image.PreserveAspectFit
                             }
 
-                            Button {
+                            DarkButton {
                                 id: saveButton
                                 anchors.bottom: parent.bottom
                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -131,19 +144,10 @@ Page {
                                 height: 24
                                 text: "Сохранить"
                                 font.pixelSize: 11
-
-                                background: Rectangle {
-                                    color: saveButton.hovered ? "#4ade80" : "#3b82f6"
-                                    radius: 4
-                                }
-
-                                contentItem: Text {
-                                    text: saveButton.text
-                                    font: saveButton.font
-                                    color: "#ffffff"
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
+                                normalColor: "#3b82f6"
+                                hoveredColor: "#4ade80"
+                                pressedColor: "#2563eb"
+                                textColor: "#ffffff"
 
                                 onClicked: {
                                     currentImageData = modelData.image
@@ -227,10 +231,10 @@ Page {
                     }
                 }
 
-                ProgressBar {
+                DarkProgressBar {
                     Layout.fillWidth: true
                     value: appEngine.sendProgress / 100.0
-                    palette.highlight: "#4ade80"
+                    progressColor: "#4ade80"
                 }
             }
 
@@ -255,10 +259,10 @@ Page {
                     }
                 }
 
-                ProgressBar {
+                DarkProgressBar {
                     Layout.fillWidth: true
                     value: appEngine.receiveProgress / 100.0
-                    palette.highlight: "#60a5fa"
+                    progressColor: "#60a5fa"
                 }
             }
         }
@@ -284,7 +288,7 @@ Page {
                 }
             }
 
-            Button {
+            DarkButton {
                 id: sendButton
                 text: "Отправить"
                 onClicked: {
@@ -294,13 +298,13 @@ Page {
                     }
                 }
 
-                palette: Palette {
-                    button: "#4ade80"
-                    buttonText: "#0f172a"
-                }
+                normalColor: "#4ade80"
+                hoveredColor: "#5ee690"
+                pressedColor: "#3cb86e"
+                textColor: "#0f172a"
             }
 
-            Button {
+            DarkButton {
                 text: "+"
                 width: 40
                 height: 40
@@ -319,10 +323,10 @@ Page {
                     }
                 }
 
-                palette: Palette {
-                    button: "#60a5fa"
-                    buttonText: "#e6e7ee"
-                }
+                normalColor: "#60a5fa"
+                hoveredColor: "#82b4fb"
+                pressedColor: "#3b82f6"
+                textColor: "#e6e7ee"
                 font.pixelSize: 20
             }
         }

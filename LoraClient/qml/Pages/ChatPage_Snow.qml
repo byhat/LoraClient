@@ -28,6 +28,17 @@ Page {
             clip: true
             spacing: 8
 
+            ScrollBar.vertical: ScrollBar {
+                implicitWidth: 8
+                contentItem: Rectangle {
+                    radius: 2
+                    color: parent.pressed ? "#5a5fcf" : parent.hovered ? "#4a4a66" : "#3a3a52"
+                }
+                background: Rectangle {
+                    color: "transparent"
+                }
+            }
+
             onCountChanged: {
                 if (count > 0) {
                     positionViewAtEnd()
@@ -92,10 +103,10 @@ Page {
                     }
                 }
 
-                ProgressBar {
+                DarkProgressBar {
                     Layout.fillWidth: true
                     value: appEngine.sendProgress / 100.0
-                    palette.highlight: "#4ade80"
+                    progressColor: "#4ade80"
                 }
             }
 
@@ -120,10 +131,10 @@ Page {
                     }
                 }
 
-                ProgressBar {
+                DarkProgressBar {
                     Layout.fillWidth: true
                     value: appEngine.receiveProgress / 100.0
-                    palette.highlight: "#60a5fa"
+                    progressColor: "#60a5fa"
                 }
             }
         }
@@ -149,7 +160,7 @@ Page {
                 }
             }
 
-            Button {
+            DarkButton {
                 id: sendButton
                 text: "Отправить"
                 onClicked: {
@@ -159,10 +170,10 @@ Page {
                     }
                 }
 
-                palette: Palette {
-                    button: "#4ade80"
-                    buttonText: "#0f172a"
-                }
+                normalColor: "#4ade80"
+                hoveredColor: "#5ee690"
+                pressedColor: "#3cb86e"
+                textColor: "#0f172a"
             }
         }
     }

@@ -28,7 +28,8 @@
 - 📥 **Data reception** — automatic processing of incoming messages
 - 🔄 **Fragmentation** — automatic splitting of large packets
 - ✅ **Delivery confirmation** — ACK at fragment and packet levels
-- 🎨 **Modern UI** — QML-based interface with dark theme support
+- 📺 **Web streaming** — mirror the UI to any browser over WebRTC (HTTPS), remote mouse/keyboard input supported
+- 🎨 **Modern UI** — QML-based interface with a fixed dark theme (explicit colors everywhere, style pinned to Basic)
 - 🧪 **Test coverage** — unit-tests for all use cases
 - 🏗️ **Clean Architecture** — separation into domain, application, infrastructure, presentation layers
 
@@ -45,10 +46,11 @@
 ### Requirements
 
 - **CMake** ≥ 3.19
-- **Qt6** (Core, Qml, Gui, SerialPort, Concurrent, Test, Gui)
+- **Qt6** (Core, Qml, Quick, Gui, SerialPort, Concurrent, QuickControls2, Test)
 - **Compiler** with C++20 support (GCC 10+, Clang 12+, MSVC 2019+)
 - **spdlog** — logging library
 - **GTest/GMock** — testing frameworks
+- **GStreamer 1.24+** *(optional, desktop only)* — for the web streaming feature; without it the app builds and runs fine, the streaming section is simply hidden
 
 ### Installing Dependencies
 
@@ -122,6 +124,75 @@ cmake --build . --parallel
 cd build
 ./tests/loraclient_tests
 ```
+
+---
+
+## 📺 Web streaming (UI → browser over WebRTC)
+
+On Linux and Windows the interface can be mirrored to any browser on the LAN (a phone included): video goes over WebRTC, and the browser's mouse/keyboard input is delivered back to the app, so a remote viewer can use it.
+
+Implementation: the [QWebStreamDemo](https://github.com/byhat/QWebStreamDemo) submodule (see `LoraClient/src/infrastructure/streaming/QWebStreamDemo`).
+
+- Enable it on the **«Настройки»** page with the **«Трансляция»** checkbox, pick a port and HTTPS mode (self-signed certificate, the browser shows a warning that is accepted once). The status line shows the URL, FPS and connected clients.
+- **Autostart hook** (headless/CI checks, demos): `LORA_STREAM_AUTOSTART=8080` (or `8080,http` for plain HTTP) starts the stream right after the window is attached — the same `StreamController::applyConfig()` path as the checkbox.
+- **HTTPS for now** — the player page is served over TLS with an embedded self-signed pair (`LoraClient/resources/certs/`). Replace the PEM pair to use your own certificate.
+- Desktop **without GStreamer** and **Android** automatically build the no-op stub from the module — the app runs unchanged and the streaming section is hidden (the stub reports `state = "unavailable"`).
+
+### GStreamer dependencies
+
+The feature needs GStreamer 1.24+ with the WebRTC stack (`webrtcbin` from plugins-bad, libnice, libsrtp).
+
+<details>
+<summary>Ubuntu/Debian</summary>
+
+```bash
+sudo apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+     libgstreamer-plugins-bad1.0-dev libnice-dev libsrtp2-dev
+```
+
+</details>
+
+<details>
+<summary>Windows</summary>
+
+Install the official GStreamer runtime — the **complete** flavour, matching the toolchain: `mingw_x86_64` for MinGW builds, `msvc_x86_64` for MSVC. CMake finds it via pkg-config or the `GSTREAMER_1_0_ROOT_MINGW_X86_64` env var / the default `C:/gstreamer/1.0/` layout. This is a **build-time** requirement only.
+
+Installers (MSI/ZIP) built from a GStreamer-linked build bundle the runtime automatically: the required DLLs next to the exe plus the WebRTC plugin set (~40 MB compressed inside the package), so end-user machines don't need GStreamer installed. If the runtime root can't be located at configure time, a warning is printed and the packages then rely on a system-wide GStreamer.
+
+</details>
+
+---
+
+## 📦 Packaging (installers)
+
+CPack is configured in the top-level `CMakeLists.txt`.
+
+### Windows — `.msi` via WiX
+
+```bat
+cmake --build build --config Release
+cd build
+cpack -G WIX
+:: -> LoraClient-1.0.0-win64.msi
+```
+
+Requirements — one of:
+
+- **WiX Toolset 3.x** (`candle`/`light`, detected automatically), e.g. the [wix314-binaries.zip](https://github.com/wixtoolset/wix3/releases) unpacked anywhere, exposed via the `WIX` env var or `-DCPACK_WIX_ROOT=<path>`;
+- **WiX 4/5/6** — the modern `wix` executable (`winget install WixToolset.WixToolSet` or `dotnet tool install --global wix`); it is detected at configure time and `CPACK_WIX_VERSION` is set accordingly.
+
+The installer installs to `C:\Program Files\LoraClient`, creates a Start-menu shortcut and carries the full Qt runtime (deployed at install time), so the MSI is self-contained. MSI installers built without GStreamer just don't show the streaming UI.
+
+### Linux — `.deb` / `.tar.gz`
+
+```bash
+cmake --build build --config Release
+cd build
+cpack -G DEB
+cpack -G TGZ
+```
+
+The `.deb` computes library dependencies via `dpkg-shlibdeps`; when the app is built with GStreamer, the runtime plugin packages (`gstreamer1.0-plugins-good`, `-bad`, `libnice10`) are added as explicit dependencies.
 
 ---
 
@@ -220,12 +291,15 @@ LoraClient/
 │   │   │   └── usecases/    # Use cases (Connection, Send, Receive)
 │   │   ├── domain/          # Domain layer (interfaces)
 │   │   ├── infrastructure/  # Infrastructure layer (gateways, logging)
+│   │   │   ├── gateway/LoRaCore/          # LoRa library (submodule)
+│   │   │   └── streaming/QWebStreamDemo/  # Web streaming (submodule)
 │   │   └── presentation/    # Presentation layer (controllers, models, QML)
 │   ├── qml/                 # QML interfaces
-│   └── resources/           # Resources (fonts, icons)
+│   └── resources/           # Resources (fonts, icons, TLS certificate pair)
+├── packaging/               # CPack staging prune script
 ├── tests/                   # Unit-tests
 ├── tools/                   # Additional tools
-│   └── LoraEchoServer/      # Echo-server for testing
+│   └── LoraEchoServer/      # Echo-server for testing (submodule)
 └── doc/                     # Documentation
 ```
 

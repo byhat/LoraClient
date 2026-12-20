@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(LoraClient VERSION 1.0 LANGUAGES CXX)
+project(LoraClient VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_CXX_STANDARD 20)
@@ -46,3 +46,74 @@ file(GLOB DOC_FILES
 )
 
 add_custom_target(doc_files SOURCES ${DOC_FILES})
+
+# ---------------------------------------------------------------------------
+# Packaging (CPack)
+#
+#   Windows: WiX .msi   - needs WiX Toolset: either the modern `wix` dotnet
+#                        tool (detected below as CPACK_WIX_VERSION 5) or the
+#                        legacy WiX 3 candle/light (CPACK_WIX_VERSION 3).
+#                        No WiX on the machine? `cmake --install` still
+#                        produces the complete self-contained install image.
+#   Linux:   .deb + .tar.gz - dependencies computed by dpkg-shlibdeps.
+# ---------------------------------------------------------------------------
+if(NOT ANDROID)
+    set(CPACK_PACKAGE_NAME "LoraClient")
+    set(CPACK_PACKAGE_VENDOR "byhat")
+    set(CPACK_PACKAGE_CONTACT "byhat <https://github.com/byhat>")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
+        "Qt6 messenger for the Ebyte E22 LoRa module with optional WebRTC web streaming")
+    set(CPACK_PACKAGE_DESCRIPTION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
+    # the WiX generator picks the license dialog format by file extension,
+    # and LICENSE has none - give it a .txt copy (converted to RTF internally)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+                   "${CMAKE_CURRENT_BINARY_DIR}/LICENSE.txt" COPYONLY)
+    set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_BINARY_DIR}/LICENSE.txt")
+    set(CPACK_PACKAGE_INSTALL_DIRECTORY "LoraClient")
+    set(CPACK_PACKAGE_EXECUTABLES "LoraClient;LoRa Messenger")
+    set(CPACK_PACKAGE_VERSION_MAJOR ${PROJECT_VERSION_MAJOR})
+    set(CPACK_PACKAGE_VERSION_MINOR ${PROJECT_VERSION_MINOR})
+    set(CPACK_PACKAGE_VERSION_PATCH ${PROJECT_VERSION_PATCH})
+    set(CPACK_STRIP_FILES ON)
+    # only what the app needs; the Unspecified component (crossserial
+    # headers / static lib installed by the LoRaCore dependency chain)
+    # stays out of the packages
+    set(CPACK_COMPONENTS_ALL Runtime)
+    # generators that pack monolithically ignore the component list, so also
+    # prune the staged image directly before packing
+    set(CPACK_PRE_BUILD_SCRIPTS
+        "${CMAKE_CURRENT_SOURCE_DIR}/packaging/prune_staged_image.cmake")
+
+    if(WIN32)
+        set(CPACK_GENERATOR "WIX" CACHE STRING "CPack generators for Windows")
+        set(CPACK_WIX_UPGRADE_GUID "6b3cd3f1-6fe0-4016-bd7e-102a07940b0c")
+        set(CPACK_WIX_PRODUCT_ICON
+            "${CMAKE_CURRENT_SOURCE_DIR}/LoraClient/resources/icons/icon.ico")
+        set(CPACK_WIX_INSTALL_SCOPE "perMachine")
+        # WiX 4+ ships a single `wix` executable; WiX 3 uses candle/light.
+        find_program(LORA_WIX_DOTNET_TOOL wix)
+        if(LORA_WIX_DOTNET_TOOL)
+            set(CPACK_WIX_VERSION 5)
+        else()
+            set(CPACK_WIX_VERSION 3)
+        endif()
+    elseif(UNIX AND NOT APPLE)
+        set(CPACK_GENERATOR "DEB;TGZ" CACHE STRING "CPack generators for Linux")
+        set(CPACK_DEBIAN_PACKAGE_MAINTAINER "byhat")
+        set(CPACK_DEBIAN_PACKAGE_SECTION "comm")
+        set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
+        set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+        # GStreamer transports webrtcbin/nice/srtp as runtime-loaded plugins:
+        # shlibdeps cannot see them, so require the plugin packages explicitly
+        # (only when the app was actually built against GStreamer).
+        if(TARGET QWebStream)
+            get_target_property(_lora_qws_defs QWebStream COMPILE_DEFINITIONS)
+            if(_lora_qws_defs MATCHES "WEBSTREAM_HAVE_GST")
+                set(CPACK_DEBIAN_PACKAGE_DEPENDS
+                    "gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, libnice10")
+            endif()
+        endif()
+    endif()
+
+    include(CPack)
+endif()

@@ -1,11 +1,13 @@
 ```
 # Build artifacts
 build/
+build*/
 cmake-build-*/
 CMakeFiles/
 CMakeCache.txt
 Makefile
 *.cmake
+!packaging/*.cmake
 *.o
 *.a
 *.so
@@ -53,3 +55,6 @@ __pycache__/
 # Other
 android/src/
 tools/
+
+# App runtime artifacts
+logs/
