@@ -50,9 +50,9 @@ add_custom_target(doc_files SOURCES ${DOC_FILES})
 # ---------------------------------------------------------------------------
 # Packaging (CPack)
 #
-#   Windows: WiX .msi   - needs WiX Toolset: either the modern `wix` dotnet
-#                        tool (detected below as CPACK_WIX_VERSION 5) or the
-#                        legacy WiX 3 candle/light (CPACK_WIX_VERSION 3).
+#   Windows: WiX .msi   - built with the system WiX 3 toolset (candle/light,
+#                        CPACK_WIX_VERSION 3). Found on PATH or under the
+#                        standard "WiX Toolset v3.x" install directories.
 #                        No WiX on the machine? `cmake --install` still
 #                        produces the complete self-contained install image.
 #   Linux:   .deb + .tar.gz - dependencies computed by dpkg-shlibdeps.
@@ -90,12 +90,30 @@ if(NOT ANDROID)
         set(CPACK_WIX_PRODUCT_ICON
             "${CMAKE_CURRENT_SOURCE_DIR}/LoraClient/resources/icons/icon.ico")
         set(CPACK_WIX_INSTALL_SCOPE "perMachine")
-        # WiX 4+ ships a single `wix` executable; WiX 3 uses candle/light.
-        find_program(LORA_WIX_DOTNET_TOOL wix)
-        if(LORA_WIX_DOTNET_TOOL)
-            set(CPACK_WIX_VERSION 5)
+        # Use the system WiX 3 toolset (candle/light); the WiX 4+ `wix`
+        # executable is not required.
+        set(CPACK_WIX_VERSION 3)
+        find_program(LORA_WIX_CANDLE candle)
+        find_program(LORA_WIX_LIGHT light)
+        if(NOT LORA_WIX_CANDLE OR NOT LORA_WIX_LIGHT)
+            file(GLOB _lora_wix_bins
+                "C:/Program Files (x86)/WiX Toolset v3.*/bin"
+                "C:/Program Files/WiX Toolset v3.*/bin")
+            foreach(_bin_dir IN LISTS _lora_wix_bins)
+                if(NOT LORA_WIX_CANDLE AND EXISTS "${_bin_dir}/candle.exe")
+                    set(LORA_WIX_CANDLE "${_bin_dir}/candle.exe")
+                endif()
+                if(NOT LORA_WIX_LIGHT AND EXISTS "${_bin_dir}/light.exe")
+                    set(LORA_WIX_LIGHT "${_bin_dir}/light.exe")
+                endif()
+            endforeach()
+        endif()
+        if(LORA_WIX_CANDLE AND LORA_WIX_LIGHT)
+            set(CPACK_WIX_CANDLE_EXECUTABLE "${LORA_WIX_CANDLE}")
+            set(CPACK_WIX_LIGHT_EXECUTABLE "${LORA_WIX_LIGHT}")
         else()
-            set(CPACK_WIX_VERSION 3)
+            message(WARNING "CPack WIX: WiX 3 candle/light not found on this "
+                            "machine - MSI packaging will fail")
         endif()
     elseif(UNIX AND NOT APPLE)
         set(CPACK_GENERATOR "DEB;TGZ" CACHE STRING "CPack generators for Linux")
