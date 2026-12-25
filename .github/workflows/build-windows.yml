@@ -1,0 +1,92 @@
+name: Build and Package (Windows)
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: '6.9.0'
+        host: 'windows'
+        target: 'desktop'
+        arch: 'win64_mingw'
+        tools: 'tools_mingw1310'
+        cache: 'true'
+
+    - name: Install GStreamer
+      shell: pwsh
+      run: |
+        $installer = "$env:RUNNER_TEMP\gstreamer-1.0-mingw-x86_64-1.28.10.exe"
+        curl.exe -L --fail --retry 3 -o $installer `
+          "https://gstreamer.freedesktop.org/data/pkg/windows/1.28.10/mingw/gstreamer-1.0-mingw-x86_64-1.28.10.exe"
+        $proc = Start-Process $installer -ArgumentList '/VERYSILENT','/NORESTART','/TYPE=devel','/DIR=C:\gstreamer\1.0\mingw_x86_64' -Wait -PassThru
+        if ($proc.ExitCode -ne 0) { throw "GStreamer installer exited with code $($proc.ExitCode)" }
+        Remove-Item $installer -Force
+        $root = 'C:\gstreamer\1.0\mingw_x86_64'
+        foreach ($f in @("$root\bin\libgstreamer-1.0-0.dll",
+                         "$root\include\gstreamer-1.0\gst\gst.h",
+                         "$root\lib\libgstreamer-1.0.dll.a",
+                         "$root\lib\gstreamer-1.0\libgstwebrtc.dll")) {
+          if (-not (Test-Path $f)) { throw "GStreamer installation incomplete: $f is missing" }
+        }
+        "GSTREAMER_1_0_ROOT_MINGW_X86_64=$root" | Add-Content $env:GITHUB_ENV
+
+    - name: Configure CMake
+      shell: pwsh
+      run: |
+        $gcc = (Get-Command gcc.exe -ErrorAction SilentlyContinue).Source
+        if (-not $gcc -or -not (Test-Path $gcc)) {
+          $mingw = Get-ChildItem "$env:IQTA_TOOLS" -Directory -Filter 'mingw*' -ErrorAction SilentlyContinue |
+                   Select-Object -First 1
+          if ($mingw) { $gcc = Join-Path $mingw.FullName 'bin\gcc.exe' }
+        }
+        if (-not $gcc -or -not (Test-Path $gcc)) { throw "MinGW gcc not found (Qt tools_mingw1310 missing?)" }
+        $gxx = Join-Path (Split-Path $gcc) 'g++.exe'
+        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+          "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" `
+          "-DCMAKE_C_COMPILER=$gcc" `
+          "-DCMAKE_CXX_COMPILER=$gxx"
+
+    - name: Build
+      shell: pwsh
+      run: cmake --build build --parallel
+
+    - name: Package (MSI via CPack + system WiX 3)
+      shell: pwsh
+      run: |
+        cd build
+        cpack -G WIX
+
+    - name: Upload MSI artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: windows-msi
+        path: build/*.msi
+
+    - name: Build summary
+      if: always()
+      shell: pwsh
+      run: |
+        "## Build Summary" | Add-Content $env:GITHUB_STEP_SUMMARY
+        "- OS: Windows (GitHub-hosted)" | Add-Content $env:GITHUB_STEP_SUMMARY
+        "- Toolchain: MinGW 13.1 (Qt 6.9.0 win64_mingw)" | Add-Content $env:GITHUB_STEP_SUMMARY
+        "- GStreamer: 1.28.10 MinGW x86_64 (runtime bundled into the MSI)" | Add-Content $env:GITHUB_STEP_SUMMARY
+        "- Installer: WiX 3 (preinstalled on the runner)" | Add-Content $env:GITHUB_STEP_SUMMARY
+        $msi = Get-Item build\*.msi -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($msi) {
+          "- Artifact: $($msi.Name) ($([math]::Round($msi.Length / 1MB, 1)) MB)" | Add-Content $env:GITHUB_STEP_SUMMARY
+        }
